@@ -50,6 +50,8 @@ export interface ExecutionState {
   exception: string | null;
   errors: string[];
   currentLine: number;
+  output: string; // TRAP #15 console text
+  awaitingInput: 'string' | 'number' | 'char' | null;
 }
 
 export interface EmulationStep {

@@ -6,6 +6,7 @@
 import { Memory } from './memory';
 import { Undo } from './undo';
 import { Strings } from './strings';
+import { executeTrap15, inputKindFor, type InputKind, type IoHost } from './io';
 import { CODE_LONG, CODE_WORD, CODE_BYTE } from './operations';
 import * as alu from './operations';
 import {
@@ -63,6 +64,11 @@ export class Emulator {
   private initialMemory: Record<number, number> = {};
   private errors: string[] = [];
   private line: number = 0;
+
+  // TRAP #15 console I/O
+  private output: string = '';
+  private inputQueue: string[] = [];
+  private awaitingInput: InputKind | undefined;
 
   // Virtual address mapping for ORG support
   private statementVirtualAddr: number[] = [];
@@ -706,6 +712,9 @@ export class Emulator {
     // Check for previous exceptions
     if (this.exception || this.stopped) return true;
 
+    // Blocked on a TRAP #15 read: nothing to execute until provideInput() is called
+    if (this.awaitingInput && this.inputQueue.length === 0) return false;
+
     // Check if we've reached end of program
     if (this.pc / 4 >= this.instructions.length) {
       this.lastInstruction =
@@ -759,6 +768,28 @@ export class Emulator {
       exception: this.exception,
       stopped: this.stopped,
       lastBranchTarget: this.lastBranchTarget,
+      outputLength: this.output.length,
+      inputQueue: [...this.inputQueue],
+    };
+  }
+
+  private ioHost(): IoHost {
+    return {
+      getReg: (index) => this.registers[index],
+      setReg: (index, value) => {
+        this.registers[index] = value;
+      },
+      readByte: (address) => this.memory.getByte(address),
+      writeByte: (address, value) => this.memory.setByte(address, value),
+      print: (text) => {
+        this.output += text;
+      },
+      takeInput: () => {
+        const line = this.inputQueue.shift();
+        // Echo like a terminal so the transcript reads naturally
+        if (line !== undefined) this.output += line + '\r\n';
+        return line;
+      },
     };
   }
 
@@ -1172,6 +1203,23 @@ export class Emulator {
         this.registers[reg] = value;
         return false;
       }
+      if (name === 'trap' && this.readOperand(src, CODE_WORD) === 15) {
+        const task = this.registers[8] & 0xff;
+        const result = executeTrap15(this.ioHost());
+        if (result === 'wait') {
+          // Re-run this TRAP once input arrives; drop the undo frame so it isn't recorded twice
+          this.pc -= 4;
+          this.undo.pop();
+          this.awaitingInput = inputKindFor(task);
+          return false;
+        }
+        this.awaitingInput = undefined;
+        if (result === 'halt') {
+          this.pc = this.instructions.length * 4;
+          return true;
+        }
+        return false;
+      }
       if (name === 'trap' || (name === 'trapv' && this.getVFlag())) {
         this.raiseException(
           name === 'trap' ? `TRAP #${this.readOperand(src, CODE_WORD)}` : 'TRAPV',
@@ -1542,6 +1590,19 @@ export class Emulator {
     return null;
   }
 
+  getOutput(): string {
+    return this.output;
+  }
+
+  isAwaitingInput(): InputKind | undefined {
+    return this.awaitingInput && this.inputQueue.length === 0 ? this.awaitingInput : undefined;
+  }
+
+  /** Queue one line for the next TRAP #15 read task. */
+  provideInput(text: string): void {
+    this.inputQueue.push(text);
+  }
+
   getErrors(): string[] {
     return this.errors;
   }
@@ -1562,6 +1623,9 @@ export class Emulator {
     this.exception = frame.exception;
     this.stopped = frame.stopped;
     this.lastBranchTarget = frame.lastBranchTarget;
+    this.output = this.output.slice(0, frame.outputLength);
+    this.inputQueue = [...frame.inputQueue];
+    this.awaitingInput = undefined;
     this.lastInstruction = frame.lastInstruction;
     this.line = frame.line;
     this.registers = new Int32Array(frame.registers);
@@ -1582,6 +1646,9 @@ export class Emulator {
     this.exception = this.endPointer ? undefined : Strings.END_MISSING;
     this.stopped = false;
     this.lastBranchTarget = undefined;
+    this.output = '';
+    this.inputQueue = [];
+    this.awaitingInput = undefined;
     this.setSR(0x2000);
     this.errors = [];
     this.line = 0;

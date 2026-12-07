@@ -1,21 +1,42 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faClock } from '@fortawesome/free-solid-svg-icons';
 import { useEmulatorStore } from '@/stores/emulatorStore';
 
 const Output: React.FC = () => {
   const { executionState, delay, setDelay } = useEmulatorStore();
+  const [draft, setDraft] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const transcriptRef = useRef<HTMLPreElement>(null);
+  const { awaitingInput, output } = executionState;
+
+  useEffect(() => {
+    if (awaitingInput) inputRef.current?.focus();
+  }, [awaitingInput]);
+
+  useEffect(() => {
+    const el = transcriptRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [output]);
+
+  const submitInput = (event: React.FormEvent): void => {
+    event.preventDefault();
+    window.dispatchEvent(new CustomEvent('emulator:input', { detail: draft }));
+    setDraft('');
+  };
 
   const status =
     executionState.exception || executionState.errors.length
       ? 'Error'
-      : executionState.stopped
-        ? 'Stopped'
-        : executionState.ended
-          ? 'Completed'
-          : executionState.started
-            ? 'Running'
-            : 'Ready';
+      : awaitingInput
+        ? 'Waiting'
+        : executionState.stopped
+          ? 'Stopped'
+          : executionState.ended
+            ? 'Completed'
+            : executionState.started
+              ? 'Running'
+              : 'Ready';
 
   return (
     <section className="output-container" aria-label="Execution console">
@@ -56,6 +77,35 @@ const Output: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {(output || awaitingInput) && (
+        <div className="io-section">
+          <h4>Program output</h4>
+          <pre className="io-transcript" ref={transcriptRef} aria-label="Program output">
+            {output}
+          </pre>
+          {awaitingInput && (
+            <form className="io-input" onSubmit={submitInput}>
+              <label htmlFor="program-input">
+                {awaitingInput === 'number'
+                  ? 'Enter a number'
+                  : awaitingInput === 'char'
+                    ? 'Enter a character'
+                    : 'Enter text'}
+              </label>
+              <input
+                id="program-input"
+                ref={inputRef}
+                value={draft}
+                maxLength={awaitingInput === 'char' ? 1 : 80}
+                onChange={(e) => setDraft(e.target.value)}
+                autoComplete="off"
+              />
+              <button type="submit">Send</button>
+            </form>
+          )}
+        </div>
+      )}
 
       {executionState.errors.length > 0 && (
         <div className="errors-section">

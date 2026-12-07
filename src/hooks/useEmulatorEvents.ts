@@ -26,6 +26,7 @@ export const useEmulatorEvents = () => {
     const cancelLoop = (): void => {
       if (executionLoopRef.current) clearTimeout(executionLoopRef.current);
       executionLoopRef.current = null;
+      running = false;
     };
     const updateStoreFromEmulator = (emulator: Emulator): void => {
       if (!emulator) return;
@@ -72,8 +73,46 @@ export const useEmulatorEvents = () => {
 
       // Handle errors
       const errors = emulator.getErrors();
-      setExecutionState({ errors, exception: emulator.getException() ?? null });
+      setExecutionState({
+        errors,
+        exception: emulator.getException() ?? null,
+        output: emulator.getOutput(),
+        awaitingInput: emulator.isAwaitingInput() ?? null,
+      });
     };
+    // Whether the timed run loop owns execution (as opposed to manual stepping)
+    let running = false;
+
+    const runLoop = (): void => {
+      const emulator = emulatorRef.current;
+      if (!emulator) return;
+      const finished = emulator.emulationStep();
+      updateStoreFromEmulator(emulator);
+
+      if (!finished && emulator.isAwaitingInput()) {
+        // Paused on a TRAP #15 read; handleInput restarts the loop
+        return;
+      }
+
+      if (finished) {
+        running = false;
+        setExecutionState({
+          ended: true,
+          started: false,
+          stopped: emulator.isStopped(),
+          nextInstruction: null,
+        });
+        if (emulator.getException()) {
+          setExecutionState({ exception: emulator.getException() });
+        }
+        cancelLoop();
+      } else {
+        // Schedule the next step with user-configured delay (convert seconds to ms, minimum 50ms)
+        const executionDelay = Math.max(useEmulatorStore.getState().delay * 1000, 50);
+        executionLoopRef.current = setTimeout(runLoop, executionDelay);
+      }
+    };
+
     const handleRun = (): void => {
       cancelLoop();
       setExecutionState({ started: false, ended: false, stopped: false });
@@ -119,35 +158,8 @@ export const useEmulatorEvents = () => {
         setExecutionState({ started: true, ended: false, stopped: false });
         updateStoreFromEmulator(emulatorRef.current);
 
-        // Run the emulation loop
-        const executionLoop = (): void => {
-          if (emulatorRef.current) {
-            const finished = emulatorRef.current.emulationStep();
-            updateStoreFromEmulator(emulatorRef.current);
-
-            if (finished) {
-              setExecutionState({
-                ended: true,
-                started: false,
-                stopped: emulatorRef.current.isStopped(),
-                nextInstruction: null,
-              });
-              if (emulatorRef.current.getException()) {
-                setExecutionState({ exception: emulatorRef.current.getException() });
-              }
-              if (executionLoopRef.current) {
-                clearTimeout(executionLoopRef.current);
-                executionLoopRef.current = null;
-              }
-            } else {
-              // Schedule the next step with user-configured delay (convert seconds to ms, minimum 50ms)
-              const executionDelay = Math.max(useEmulatorStore.getState().delay * 1000, 50);
-              executionLoopRef.current = setTimeout(executionLoop, executionDelay);
-            }
-          }
-        };
-
-        executionLoop();
+        running = true;
+        runLoop();
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Unknown error during emulation';
         setExecutionState({
@@ -211,6 +223,19 @@ export const useEmulatorEvents = () => {
       }
     };
 
+    const handleInput = (event: Event): void => {
+      const emulator = emulatorRef.current;
+      if (!emulator || !emulator.isAwaitingInput()) return;
+      const text = (event as CustomEvent<string>).detail ?? '';
+      emulator.provideInput(text);
+      if (running) {
+        executionLoopRef.current = setTimeout(runLoop, 0);
+      } else {
+        // Stepping: execute the blocked TRAP now that its input is available
+        handleStep();
+      }
+    };
+
     const handleUndo = (): void => {
       cancelLoop();
       if (emulatorRef.current) {
@@ -221,6 +246,7 @@ export const useEmulatorEvents = () => {
     };
 
     const handleReset = (): void => {
+      running = false;
       // Clear any running execution loop
       if (executionLoopRef.current) {
         clearTimeout(executionLoopRef.current);
@@ -248,6 +274,7 @@ export const useEmulatorEvents = () => {
 
     window.addEventListener('emulator:run', handleRun);
     window.addEventListener('emulator:step', handleStep);
+    window.addEventListener('emulator:input', handleInput);
     window.addEventListener('emulator:undo', handleUndo);
     window.addEventListener('emulator:reset', handleReset);
     window.addEventListener('emulator:showflags', handleShowFlags);
@@ -255,6 +282,7 @@ export const useEmulatorEvents = () => {
     return () => {
       window.removeEventListener('emulator:run', handleRun);
       window.removeEventListener('emulator:step', handleStep);
+      window.removeEventListener('emulator:input', handleInput);
       window.removeEventListener('emulator:undo', handleUndo);
       window.removeEventListener('emulator:reset', handleReset);
       window.removeEventListener('emulator:showflags', handleShowFlags);

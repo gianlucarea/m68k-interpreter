@@ -507,6 +507,48 @@ input:focus {
   color: var(--primary-color);
   margin-right: 5px;
 }
+.io-section {
+  border-top: 1px solid var(--border-color);
+  margin-top: 16px;
+  padding-top: 12px;
+}
+.io-section h4 {
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+.io-transcript {
+  font: 12px/1.6 var(--font-monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 180px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+}
+.io-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.io-input label {
+  color: var(--primary-color);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.io-input input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  font: 12px var(--font-monospace);
+}
+.status-waiting {
+  color: var(--primary-color);
+}
 .errors-section,
 .exception-section {
   border: 1px solid var(--danger-border);

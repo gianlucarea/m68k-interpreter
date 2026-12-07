@@ -219,7 +219,7 @@ describe('Status registers, stack frames, and exceptions', () => {
     expect(e.getPC()).toBe(0x1004);
     expect(e.getRegisters()[7]).toBe(0x8000);
   });
-  it.each([0, 15])('TRAP #%i stacks a complete SR and next virtual PC', (vector) => {
+  it.each([0, 14])('TRAP #%i stacks a complete SR and next virtual PC', (vector) => {
     const e = new Emulator(`ORG $1000\nTRAP #${vector}\nEND`);
     e.getRegisters()[7] = 0x8000;
     e.setSR(0xa71f);
