@@ -36,7 +36,7 @@ describe('comments', () => {
     expect(emu.getRegisters()[9]).toBe(99);
   });
 
-  it('keeps * inside quoted strings and does not treat ;-comments differently', () => {
+  it('keeps * inside quoted strings', () => {
     const emu = run("ORG $1000\nMSG: DC.B 'a * b',0 ; trailing\nEND");
     expect(emu.getErrors()).toEqual([]);
     expect(emu.readByte(0x1002)).toBe('*'.charCodeAt(0));
@@ -47,4 +47,24 @@ describe('comments', () => {
     expect(emu.getErrors()).toEqual([]);
     expect(emu.isAwaitingInput()).toBe('number');
   });
+
+  it('allows a * comment after a label on its own', () => {
+    const emu = run('ORG $1000\nSTART: * entry point\nMOVE.L #1,D0\nEND');
+    expect(emu.getErrors()).toEqual([]);
+    expect(emu.getRegisters()[8]).toBe(1);
+  });
+
+  it('allows a trailing * comment after DC.B with a quoted string', () => {
+    const emu = run("ORG $1000\nMSG: DC.B 'hi',0 * text\nEND");
+    expect(emu.getErrors()).toEqual([]);
+    expect(emu.readByte(0x1000)).toBe('h'.charCodeAt(0));
+  });
+
+  it.each(['NOP', 'RTS', 'RTE', 'RTR', 'TRAPV', 'RESET'])(
+    'allows a trailing * comment after %s',
+    (mnemonic) => {
+      const emu = run(`ORG $1000\n${mnemonic} * note\nEND`);
+      expect(emu.getErrors()).toEqual([]);
+    }
+  );
 });

@@ -145,7 +145,9 @@ export class Emulator {
       .slice(0, index)
       .replace(/^\s*[A-Za-z_][\w.]*:/, '')
       .trim();
-    if (before === '' || /[,+\-*/(<>&|^~!]$/.test(before)) return false;
+    // Only a label precedes the `*` (a bare leading `*` is handled by the caller)
+    if (before === '') return true;
+    if (/[,+\-*/(<>&|^~!]$/.test(before)) return false;
     const [mnemonic, ...operands] = before.split(/\s+/);
     if (operands.length > 0) return true;
     const name = mnemonic.toLowerCase().split('.')[0];
