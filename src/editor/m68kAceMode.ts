@@ -125,6 +125,30 @@ const M68K_DIRECTIVES = ['org', 'end', 'dc', 'ds', 'dcb', 'equ'];
 
 let registered = false;
 
+// Keep in sync with Emulator.startsStarComment: `*` is also an operand (`BRA *`, `DBRA D0,*`),
+// so a trailing `* comment` only counts once the statement before it is complete.
+const ZERO_OPERAND = 'nop|reset|rte|rts|rtr|trapv|end';
+const LABEL = '(?:[A-Za-z_]\\w*:)?';
+const OPERAND = `(?:[^\\s'"]|'[^']*'|"[^"]*")+`;
+const NOT_AFTER_OPERATOR = '(?<![,+\\-*/(<>&|^~!]\\s*)';
+const TRAILING_STAR_COMMENT = [
+  // mnemonic followed by at least one operand
+  `(?<=^\\s*${LABEL}\\s*[A-Za-z][\\w.]*(?:\\s+${OPERAND})+\\s+${NOT_AFTER_OPERATOR})\\*.*$`,
+  // zero-operand mnemonic
+  `(?<=^\\s*${LABEL}\\s*(?:${ZERO_OPERAND})\\s+)\\*.*$`,
+  // a label on its own
+  `(?<=^\\s*[A-Za-z_]\\w*:\\s+)\\*.*$`,
+].join('|');
+
+// Lookbehind needs Safari 16.4+; without it these comments simply stay uncolored.
+const supportsLookbehind = (): boolean => {
+  try {
+    return new RegExp('(?<=a)b').test('ab');
+  } catch {
+    return false;
+  }
+};
+
 type AceDefineFactory = (
   require: (name: string) => unknown,
   exports: Record<string, unknown>,
@@ -179,6 +203,9 @@ export const registerM68kMode = (): void => {
               token: 'comment.line.semicolon',
               regex: ';.*$'
             },
+            ...(supportsLookbehind()
+              ? [{ token: 'comment.line.asterisk', regex: TRAILING_STAR_COMMENT, caseInsensitive: true }]
+              : []),
             {
               token: 'entity.name.function.label',
               regex: '^\\s*[A-Za-z_][A-Za-z0-9_]*\\s*:'
