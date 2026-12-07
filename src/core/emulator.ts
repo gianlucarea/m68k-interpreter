@@ -136,6 +136,26 @@ export class Emulator {
   }
 
   /**
+   * `*` is also an operand (`BRA *`, `DBRA D0,*`), so a trailing `* comment` is only recognised
+   * after whitespace once the statement before it is already complete.
+   */
+  private startsStarComment(instr: string, index: number): boolean {
+    if (!/\s/.test(instr[index - 1] ?? '')) return false;
+    const before = instr
+      .slice(0, index)
+      .replace(/^\s*[A-Za-z_][\w.]*:/, '')
+      .trim();
+    // Only a label precedes the `*` (a bare leading `*` is handled by the caller)
+    if (before === '') return true;
+    if (/[,+\-*/(<>&|^~!]$/.test(before)) return false;
+    const [mnemonic, ...operands] = before.split(/\s+/);
+    if (operands.length > 0) return true;
+    const name = mnemonic.toLowerCase().split('.')[0];
+    const spec = instructionSpecs[aliases[name] ?? name];
+    return name === 'end' || spec?.count === 0;
+  }
+
+  /**
    * Remove comments from instructions
    */
   private removeComments(): void {
@@ -152,7 +172,7 @@ export class Emulator {
         if (quote) {
           if (instr[j] === quote) quote = '';
         } else if (instr[j] === "'" || instr[j] === '"') quote = instr[j];
-        else if (instr[j] === ';') {
+        else if (instr[j] === ';' || (instr[j] === '*' && this.startsStarComment(instr, j))) {
           instr = instr.substring(0, j).trim();
           break;
         }
