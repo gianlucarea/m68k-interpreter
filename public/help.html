@@ -398,7 +398,7 @@
                 </li>
                 <li class="instruction-item">
                   <span class="instruction-name">TRAP</span>
-                  <p class="instruction-desc">Initiate a software trap exception. The trap number (0–15) selects the vector for the exception handler.</p>
+                  <p class="instruction-desc">Initiate a software trap exception. The trap number (0–15) selects the vector for the exception handler. <code>TRAP #15</code> performs console I/O instead: put the task number in D0.B (0/1/13/14 print strings, 3 and 15 print numbers, 6 prints a character, 2/4/5 read a string, number or character, 9 ends the program).</p>
                 </li>
                 <li class="instruction-item">
                   <span class="instruction-name">TRAPV</span>

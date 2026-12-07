@@ -78,6 +78,8 @@ const initialExecutionState: ExecutionState = {
   exception: null,
   errors: [],
   currentLine: 0,
+  output: '',
+  awaitingInput: null,
 };
 
 export const useEmulatorStore = create<EmulatorStore>((set, get) => ({

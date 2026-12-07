@@ -48,6 +48,7 @@ _Step through assembly code with live register inspection, memory viewer, and de
 - Detailed error reporting with line context
 - Preloaded examples covering common patterns
 - Export register and memory state to file
+- Console I/O via Easy68K-style `TRAP #15` tasks (print text and numbers, read a string, number or character interactively)
 
 ## Supported instructions
 
@@ -78,6 +79,7 @@ The [`examples/`](./examples) folder contains annotated programs to get started:
 | `factorial.asm`    | Iterative multiplication and conditional branches  |
 | `bubble_sort.asm`  | Nested loops, memory addressing, comparisons       |
 | `stack_ops.asm`    | MOVE to/from stack pointer, subroutine conventions |
+| `hello_io.asm`     | `TRAP #15` console I/O: prompt, read a number, print |
 | `loop_counter.asm` | SUBQ/BNE countdown loop and accumulation           |
 
 Each file is commented line by line — useful if you are following a computer architecture course.

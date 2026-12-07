@@ -8,6 +8,8 @@ export interface UndoState {
   exception?: string;
   stopped: boolean;
   lastBranchTarget?: number;
+  outputLength: number;
+  inputQueue: string[];
 }
 
 export interface UndoFrame extends UndoState {
