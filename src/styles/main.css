@@ -161,6 +161,16 @@ input:focus {
 .icon-button {
   width: 36px;
 }
+.star-link svg {
+  color: var(--warning-color);
+}
+.star-count {
+  padding: 1px 7px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
 .toolbar-divider {
   width: 1px;
   height: 18px;
@@ -981,7 +991,6 @@ input:focus {
   .brand {
     gap: 9px;
   }
-  .github-link,
   .navbar-tools .toolbar-divider,
   .navbar-tools .btn-tool span {
     display: none;
