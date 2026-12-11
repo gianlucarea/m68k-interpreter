@@ -24,6 +24,10 @@ beforeEach(() => {
     setItem: (key: string, value: string) => storage.set(key, value),
     clear: () => storage.clear(),
   });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({ ok: true, json: async () => ({ stargazers_count: 1234 }) })),
+  );
   useEmulatorStore.getState().reset();
 });
 afterEach(() => {
@@ -41,6 +45,20 @@ async function workspace() {
 }
 
 describe('Precision workspace', () => {
+  it('links the star button to the repo and shows the star count', async () => {
+    await workspace();
+    const star = screen.getByRole('link', { name: 'Star on GitHub' });
+    expect(star.getAttribute('href')).toBe('https://github.com/gianlucarea/m68k-interpreter');
+    expect(await within(star).findByText('1,234')).toBeTruthy();
+  });
+
+  it('still renders the star button when the count request fails', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    await workspace();
+    const star = screen.getByRole('link', { name: 'Star on GitHub' });
+    expect(within(star).queryByText(/\d/)).toBeNull();
+  });
+
   it('defaults to dark and persists the selected theme across remounts', async () => {
     const user = await workspace();
     expect(document.documentElement.dataset.theme).toBe('dark');

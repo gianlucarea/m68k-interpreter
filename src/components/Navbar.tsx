@@ -9,9 +9,12 @@ import {
   faSun,
   faChevronDown,
   faCode,
-  faArrowUpRightFromSquare,
   faBookOpen,
+  faStar,
 } from '@fortawesome/free-solid-svg-icons';
+import { useStarCount } from '../hooks/useStarCount';
+
+const REPO = 'gianlucarea/m68k-interpreter';
 
 interface NavbarProps {
   examples: Array<{ id: string; label: string; content: string }>;
@@ -21,6 +24,7 @@ interface NavbarProps {
 }
 
 const Navbar: React.FC<NavbarProps> = ({ examples, onSelectExample, theme, onToggleTheme }) => {
+  const stars = useStarCount(REPO);
   const [open, setOpen] = React.useState(false);
   const menuRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
@@ -66,12 +70,15 @@ const Navbar: React.FC<NavbarProps> = ({ examples, onSelectExample, theme, onTog
           <FontAwesomeIcon icon={faBookOpen} /> <span>Docs</span>
         </a>
         <a
-          className="btn-tool github-link"
-          href="https://github.com/gianlucarea/m68k-interpreter"
+          className="btn-tool star-link"
+          href={`https://github.com/${REPO}`}
           target="_blank"
           rel="noreferrer"
+          aria-label="Star on GitHub"
+          title="Star on GitHub"
         >
-          GitHub <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+          <FontAwesomeIcon icon={faStar} /> <span>Star</span>
+          {stars !== null && <span className="star-count">{stars.toLocaleString('en-US')}</span>}
         </a>
         <span className="toolbar-divider" />
         <button
